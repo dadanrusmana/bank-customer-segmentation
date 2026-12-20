@@ -1,4 +1,4 @@
-# data mentah dan model tidak ikut diunggah
+# raw data and model files are not committed
 data/
 *.csv
 *.h5
@@ -7,4 +7,3 @@ data/
 __pycache__/
 .env
 .venv/
-.DS_Store
