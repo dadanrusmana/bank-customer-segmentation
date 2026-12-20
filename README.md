@@ -1,46 +1,42 @@
 # Bank customer segmentation with K-Means
 
-I wanted to see whether bank transactions fall into groups that a bank could actually act on: different offers for different customers, or closer monitoring for some of them. I clustered about 2,000 transactions using amount, balance, session length, age, channel and occupation, and ended up with 4 segments.
+I wanted to see whether bank customers fall into groups that a bank could actually act on: different offers for different customers, or closer monitoring for some of them. I grouped about 2,100 transactions into 493 accounts, described each account by how it transacts, and clustered the accounts.
 
-The one I find most interesting is also the smallest. About 4% of transactions have a median of 4 login attempts, which is the group I'd hand to a security team first.
+The answer turned out to be simpler than I expected. Once you look at customers instead of single transactions, there's really one split: 18% of accounts had at least one transaction that needed more than one login attempt, and the rest never did. That's the group I'd hand to a security team.
 
 ## Data
 
-A synthetic bank transactions dataset (2,537 rows): amount, balance, transaction type, channel, session duration, login attempts, customer age and occupation. I'm not sure about the license of the original, so the CSV isn't in this repo. Save your copy as `data/bank_transactions.csv` to run the notebooks.
+A synthetic bank transactions dataset (2,537 rows): account ID, amount, balance, transaction type, channel, session duration, login attempts, customer age and occupation. I'm not sure about the license of the original, so the CSV isn't in this repo. Save your copy as `data/bank_transactions.csv` to run the notebooks.
 
 ## What I did
 
-1. Cleaned the data. Dropped rows with missing values or duplicates (2,537 down to 2,135), plus the ID, IP and date columns. Removed outliers with the IQR rule, but only on amount, balance, duration and age (2,042 rows left). More on why below.
-2. Scaled the numeric columns and one-hot encoded transaction type, channel and occupation. I left out `Location`, since 43 cities as one column didn't add anything useful.
-3. Picked k with silhouette scores and an elbow plot for k = 2 to 8.
-4. Ran K-Means and plotted the result in 2D with PCA.
-5. Profiled each segment on the original scale.
-6. Trained a small decision tree on the segment labels to get a few simple rules for placing a new customer (`02_segment_rules.ipynb`).
+1. Cleaned the data. Dropped rows with missing values or duplicates (2,537 down to 2,135), plus the transaction, device, merchant, IP, location and date columns. I kept `AccountID`.
+2. Checked whether age and occupation belong to the account. They don't: 92% of accounts show more than one age and 89% more than one occupation. In this data they describe the transaction row, not the person, so I left them out.
+3. Built one row per account (493 accounts): number of transactions, average amount, average balance, average session length, share of transactions that needed more than one login attempt, share of debits, and most used channel.
+4. Scaled the numeric features, one-hot encoded the channel, and picked k with silhouette scores and an elbow plot for k = 2 to 8.
+5. Ran K-Means, plotted the result in 2D with PCA, and profiled each segment on the original scale.
+6. Trained a small decision tree on the segment labels to turn them into a readable rule (`02_segment_rules.ipynb`).
 
 ## Results
 
-| Segment | Share | Median age | Median balance | Median login attempts | Main occupation |
+| Segment | Accounts | Share | Median share of multi-login transactions | Mean transactions per account | Main channel ATM |
 |---|---|---|---|---|---|
-| 0: young students | 31.6% | 25 | 1,152 | 1 | Student (78%) |
-| 1: established professionals | 32.2% | 45 | 9,092 | 1 | Doctor (64%), Engineer (35%) |
-| 2: retirees | 32.5% | 61 | 4,150 | 1 | Retired (70%) |
-| 3: repeated logins | 3.7% | 46 | 5,117 | 4 | Mixed |
+| Repeated logins | 90 | 18% | 20% | 5.5 | 53% |
+| Everyone else | 403 | 82% | 0% | 4.1 | 44% |
 
-Transaction amount, channel and debit/credit share barely differ between segments. The groups are mostly about who the customer is, not how they pay.
-
-The silhouette score is 0.19 at k = 4 (the best of k = 2 to 8). That's low, and I think it's honest: the segments overlap, so they describe the customer base more than they draw hard lines.
+Average amount, balance, session length and debit share are almost identical in both segments. The silhouette score is 0.18 at k = 2 (the best of k = 2 to 8), so apart from login behaviour the accounts don't form clear groups.
 
 ![PCA view of the segments](reports/figures/pca_clusters.png)
 
-A depth-3 decision tree gets the segment right 89% of the time on held-out data (97% at depth 4, 98% with a random forest). It mostly splits on age around 28, balance, and 3+ login attempts.
+The decision tree needs only one split: if more than about 5% of an account's transactions needed more than one login attempt, it's in the repeated-login segment. That rule is 100% accurate on held-out accounts, which mostly confirms that this one feature is what separates the clusters.
 
 What I'd suggest to a bank based on this:
-- Look at the repeated-login segment first. It's only 75 transactions and stands out on login attempts and session length.
-- Offer starter savings products and digital onboarding to the student segment, which has the lowest balances.
-- Pitch investment or premium products to the professionals, who hold the most money.
+- Review the 90 repeated-login accounts first, starting with the ones that have the highest share of multi-login transactions.
+- Don't build product offers on this data. Age, occupation and balance don't separate customers here, so segments like "students" or "retirees" wouldn't hold up.
 
 ## Mistakes I made the first time
 
+- I clustered transactions, not customers. A customer with 10 transactions counted 10 times, and the same person could land in two segments. My earlier "students, professionals, retirees" segments described rows, not people: in this dataset one account shows several ages and occupations.
 - I label-encoded `Location` (codes 0 to 42) and didn't scale it, while everything else was standardized. K-Means basically clustered by city code. That's why my first segments looked identical on every other feature.
 - I ran the IQR rule on `LoginAttempts` too, which deleted every transaction with more than one login attempt. Those are exactly the rows a bank would care about.
 - My first silhouette score was 0.57. It looked great, but it came from the city codes. After fixing the scaling it dropped to 0.19.
