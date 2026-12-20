@@ -10,7 +10,7 @@ A synthetic bank transactions dataset (2,537 rows): account ID, amount, balance,
 
 ## What I did
 
-1. Cleaned the data. Dropped rows with missing values or duplicates (2,537 down to 2,135), plus the transaction, device, merchant, IP, location and date columns. I kept `AccountID`.
+1. Cleaned the data. Dropped rows with missing values or duplicates (2,537 down to 2,135, so about 16% of rows), plus the transaction, device, merchant, IP, location and date columns. I kept `AccountID`.
 2. Checked whether age and occupation belong to the account. They don't: 92% of accounts show more than one age and 89% more than one occupation. In this data they describe the transaction row, not the person, so I left them out.
 3. Built one row per account (493 accounts): number of transactions, average amount, average balance, average session length, share of transactions that needed more than one login attempt, share of debits, and most used channel.
 4. Scaled the numeric features, one-hot encoded the channel, and picked k with silhouette scores and an elbow plot for k = 2 to 8.
