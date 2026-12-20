@@ -1,0 +1,10 @@
+# data mentah dan model tidak ikut diunggah
+data/
+*.csv
+*.h5
+*.joblib
+.ipynb_checkpoints/
+__pycache__/
+.env
+.venv/
+.DS_Store
